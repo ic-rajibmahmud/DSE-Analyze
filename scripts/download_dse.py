@@ -37,7 +37,7 @@ def main() -> None:
         ])
         pdf = pdf.with_columns(pl.col("date").str.to_date("%Y-%m-%d").alias("date"))
 
-        for (year, month), sub in pdf.group_by([pl.col("date").dt.year(), pl.col("date").dt.month()]):
+        for (year, month), sub in pdf.group_by([pl.col("date").dt.year().alias("yr"), pl.col("date").dt.month().alias("mo")]):
             out_dir = OUT_ROOT / str(int(year)) / f"{int(month):02d}"
             out_dir.mkdir(parents=True, exist_ok=True)
             out_file = out_dir / f"{symbol}.csv"
