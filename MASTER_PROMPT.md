@@ -24,3 +24,10 @@ Build a research-grade forecasting pipeline over 25 years of historical stock ex
 - Before writing implementation code on a new module, confirm schemas, CLI contracts, failure modes, and test plans; when I ask for prompts or specs only, do not dump unrequested code.
 - Keep interfaces modular, config-driven, and reproducible across Windows/Linux/WSL2 paths.
 - Maintain a concise `DECISIONS` / `OPEN_ASSUMPTIONS` log at the end of responses whenever a design choice or unresolved input (storage format, delisting flag presence, target horizon, local vs. API embeddings) affects downstream modules.
+
+### 5. Model Training & Visualization Requirements
+- Training scripts may be `.py` or `.ipynb`; load data from Parquet or DuckDB (user chooses which).
+- Include exploratory plots and trend-analysis scripts to understand the data before modeling.
+- During training, display live charts/graphs showing loss curves, metrics, and progress.
+- Target hardware: NVIDIA GTX 1070 Ti (8 GB VRAM); keep batch sizes and model sizes within VRAM limits.
+- Use `torch`, `torchmetrics`, `safetensors`; `lightning` optional.
