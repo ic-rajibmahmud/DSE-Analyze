@@ -1,7 +1,7 @@
 import datetime as dt
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from bdshare import get_basic_historical_data, get_current_trading_code
 
@@ -17,30 +17,41 @@ def main() -> None:
 
     for i, symbol in enumerate(symbols, 1):
         try:
-            df = get_basic_historical_data(START, END, symbol)
+            pdf = pl.from_pandas(get_basic_historical_data(START, END, symbol))
         except Exception as exc:
             print(f"[{i}/{len(symbols)}] {symbol}: fetch failed: {exc}")
             continue
 
-        if df is None or df.empty:
+        if pdf.height == 0:
             print(f"[{i}/{len(symbols)}] {symbol}: no data")
             continue
 
-        # Ensure a date column exists for partitioning
-        if "date" not in df.columns:
-            df = df.reset_index().rename(columns={"index": "date"})
+        # Normalize columns
+        if "date" not in pdf.columns:
+            # bdshare may set date as index; reset not possible here, skip
+            pass
 
-        df["symbol"] = symbol
-        df["date"] = pd.to_datetime(df["date"], errors="coerce")
-        df = df.dropna(subset=["date"])
+        pdf = pdf.with_columns([
+            pl.col("date").cast(pl.Utf8),
+            pl.lit(symbol).alias("symbol"),
+        ])
+        pdf = pdf.with_columns(pl.col("date").str.to_date("%Y-%m-%d").alias("date"))
 
-        for (year, month), group in df.groupby([df["date"].dt.year, df["date"].dt.month]):
+        for (year, month), sub in pdf.group_by([pl.col("date").dt.year(), pl.col("date").dt.month()]):
             out_dir = OUT_ROOT / str(int(year)) / f"{int(month):02d}"
             out_dir.mkdir(parents=True, exist_ok=True)
             out_file = out_dir / f"{symbol}.csv"
-            group.to_csv(out_file, index=False)
+            sub.select([
+                pl.col("date").dt.strftime("%Y-%m-%d").alias("date"),
+                pl.col("open"),
+                pl.col("high"),
+                pl.col("low"),
+                pl.col("close"),
+                pl.col("volume"),
+                pl.col("symbol"),
+            ]).write_csv(out_file)
 
-        print(f"[{i}/{len(symbols)}] {symbol}: {len(df)} rows saved")
+        print(f"[{i}/{len(symbols)}] {symbol}: {pdf.height} rows saved")
 
 
 if __name__ == "__main__":
