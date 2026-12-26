@@ -76,7 +76,7 @@ lbl_symbol = tk.Label(root, text="Select Ticker:")
 lbl_symbol.pack(anchor="w", padx=10, pady=5)
 
 df = load_data()
-symbols = sorted(df["symbol"].unique()) if df else []
+symbols = sorted(df["symbol"].unique()) if df is not None else []
 
 combo_symbol = ttk.Combobox(root, values=symbols, state="readonly", width=30)
 if symbols:
