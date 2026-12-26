@@ -302,7 +302,8 @@ print('Top Buy Candidates on', latest_date)
 display(signals[['symbol', 'close', 'target_sell_price', 'stop_loss', 'pred_proba_buy', 'pred_ret']])
 
 # Annual report candidates: top symbols by liquidity and data coverage
-report_candidates = (pdf.groupby('symbol').agg(avg_volume=('volume','mean'), n_days=('date','nunique'))
+report_candidates = (pdf[~pdf['symbol'].isin(['DS30','DSEX','DSES'])]
+                     .groupby('symbol').agg(avg_volume=('volume','mean'), n_days=('date','nunique'))
                      .sort_values('avg_volume', ascending=False).head(30))
 print('')
 print('Top 30 symbols for annual report collection (by avg volume):')
