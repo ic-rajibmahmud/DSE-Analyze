@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 from datetime import datetime
 
-PARQUET = Path("data/parquet/dse_ohlcv.parquet")
+PARQUET = Path(__file__).parent.parent / "data" / "parquet" / "dse_ohlcv.parquet"
 
 
 def load_data():
