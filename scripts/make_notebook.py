@@ -66,6 +66,11 @@ plt.show()
 
 code("""pdf = df.to_pandas()
 pdf['date'] = pd.to_datetime(pdf['date'])
+# Remove anomalous rows (90% single-day drops/recoveries)
+pdf = pdf.sort_values(['symbol','date'])
+pdf['prev_close'] = pdf.groupby('symbol')['close'].shift(1)
+mask = pdf['prev_close'].isna() | ((pdf['close'] / pdf['prev_close']).between(0.2, 5.0))
+pdf = pdf[mask].copy()
 # Use recent data for tractable training
 pdf = pdf[pdf['date'] >= pd.Timestamp('2015-01-01')].copy()
 pdf = pdf.sort_values(['symbol','date'])
@@ -163,6 +168,12 @@ xgb_pred = xgb_clf.predict(X_test)
 print('XGBoost Accuracy:', accuracy_score(y_test, xgb_pred))
 print('F1:', f1_score(y_test, xgb_pred, average='macro'))
 print(classification_report(y_test, xgb_pred, target_names=['Sell', 'Hold', 'Buy']))
+
+# Regression model for 7-day forward return
+xgb_reg = xgb.XGBRegressor(n_estimators=150, max_depth=6, learning_rate=0.05, tree_method='hist')
+xgb_reg.fit(X_train, train['fwd_ret'].values)
+pred_ret = xgb_reg.predict(X_test)
+print('Return MAE:', np.mean(np.abs(pred_ret - test['fwd_ret'].values)))
 """)
 
 md("## 7. Neural Sequence Model (LSTM) with Live Training Chart")
@@ -283,9 +294,20 @@ latest = pdf[pdf['date'] == latest_date].copy()
 Xl = latest[FEATURES].fillna(0).values
 latest['pred'] = xgb_clf.predict(Xl)
 latest['pred_proba_buy'] = xgb_clf.predict_proba(Xl)[:, 2]
+latest['pred_ret'] = xgb_reg.predict(Xl)
+latest['target_sell_price'] = latest['close'] * (1 + latest['pred_ret'])
+latest['stop_loss'] = latest['close'] * (1 - 2 * latest['vol20'].fillna(0.05))
 signals = latest[latest['pred'] == 2].sort_values('pred_proba_buy', ascending=False).head(20)
 print('Top Buy Candidates on', latest_date)
-display(signals[['symbol', 'close', 'fwd_ret', 'pred_proba_buy']])
+display(signals[['symbol', 'close', 'target_sell_price', 'stop_loss', 'pred_proba_buy', 'pred_ret']])
+
+# Annual report candidates: top symbols by liquidity and data coverage
+report_candidates = (pdf.groupby('symbol').agg(avg_volume=('volume','mean'), n_days=('date','nunique'))
+                     .sort_values('avg_volume', ascending=False).head(30))
+print('')
+print('Top 30 symbols for annual report collection (by avg volume):')
+display(report_candidates)
+report_candidates.to_csv('../data/annual_report_candidates.csv')
 """)
 
 md("## DECISIONS / OPEN_ASSUMPTIONS\n"
