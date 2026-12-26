@@ -221,7 +221,8 @@ opt = torch.optim.Adam(model.parameters(), lr=1e-3)
 crit = nn.CrossEntropyLoss()
 """)
 
-code("""from IPython.display import clear_output
+code("""from IPython.display import clear_output, display
+from tqdm.auto import tqdm
 
 EPOCHS = 5
 train_losses, val_accs = [], []
@@ -230,7 +231,8 @@ fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 4))
 for epoch in range(EPOCHS):
     model.train()
     epoch_loss = 0
-    for xb, yb in train_loader:
+    pbar = tqdm(train_loader, desc=f'Epoch {epoch+1}/{EPOCHS}', leave=False)
+    for xb, yb in pbar:
         xb, yb = xb.to(DEVICE), yb.to(DEVICE)
         opt.zero_grad()
         logits = model(xb)
@@ -238,6 +240,7 @@ for epoch in range(EPOCHS):
         loss.backward()
         opt.step()
         epoch_loss += loss.item() * xb.size(0)
+        pbar.set_postfix(loss=f'{loss.item():.4f}')
     epoch_loss /= len(train_ds)
 
     model.eval()
